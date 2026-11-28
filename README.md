@@ -1,14 +1,9 @@
 <h1 align="center">pixl</h1>
 
-<p align="center">native rust image processing, right in your terminal.</p>
-
 <p align="center">
-  <img src="https://img.shields.io/badge/rust-2024-cba6f7?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="rust 2024">
-  <a href="https://github.com/programmersd21/pixl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/programmersd21/pixl/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&labelColor=313244&color=fab387&label=ci" alt="ci status"></a>
-  <img src="https://img.shields.io/badge/msrv-1.88-a6e3a1?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="msrv 1.88">
-  <img src="https://img.shields.io/badge/simd-runtime-89b4fa?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="runtime simd">
-  <a href="#license"><img src="https://img.shields.io/badge/license-mit%2Fapache-f5e0dc?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=313244" alt="mit or apache 2.0"></a>
-  <a href="https://github.com/sponsors/programmersd21"><img src="https://img.shields.io/badge/sponsor-support_pixl-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=313244" alt="sponsor pixl"></a>
+  <strong>native rust image processing, right in your terminal.</strong>
+  <br>
+  local inference · rgba8 · checked limits · six formats
 </p>
 
 <table>
@@ -19,82 +14,121 @@
 </table>
 
 <p align="center">
-  <a href="#usage">usage</a> |
-  <a href="#features">features</a> |
-  <a href="#design">design</a> |
-  <a href="#development">development</a> |
-  <a href="#preview">preview</a>
+  <img src="https://img.shields.io/badge/rust-2024-cba6f7?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="rust 2024">
+  <a href="https://github.com/programmersd21/pixl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/programmersd21/pixl/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&labelColor=313244&color=fab387&label=ci" alt="ci status"></a>
+  <img src="https://img.shields.io/badge/msrv-1.88-a6e3a1?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="msrv 1.88">
+  <img src="https://img.shields.io/badge/simd-runtime-89b4fa?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="runtime simd">
+  <a href="#license"><img src="https://img.shields.io/badge/license-mit%2Fapache-f5e0dc?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=313244" alt="mit or apache 2.0"></a>
+  <a href="https://github.com/sponsors/programmersd21"><img src="https://img.shields.io/badge/sponsor-support_pixl-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=313244" alt="sponsor pixl"></a>
 </p>
 
-pixl takes a file, applies a chain of operations, and writes a new file. no daemon, no config file, no network calls, no telemetry.
+<p align="center">
+  <a href="#install">install</a> ·
+  <a href="#features">features</a> ·
+  <a href="#commands">commands</a> ·
+  <a href="#design">design</a> ·
+  <a href="#preview">preview</a> ·
+  <a href="#development">development</a> ·
+  <a href="#license">license</a>
+</p>
 
-```console
-$ pixl in.png -resize 320x180 small.png
-$ pixl identify in.png small.png
-in.png: 1920x1080 png 8294400 bytes
-small.png: 320x180 png 230400 bytes
-$ pixl compare in.png in.png
-differing bytes: 0
-max channel delta: 0
-```
+<p align="center">
+  <a href="https://github.com/programmersd21/pixl">source code</a> ·
+  <a href="https://github.com/programmersd21/pixl/issues">report an issue</a> ·
+  <a href="https://github.com/programmersd21/pixl/releases/latest">releases</a>
+</p>
 
-## features
+---
 
-- **checked memory.** images are rgba8 buffers, with dimension and pixel limits enforced before allocation. bad input returns an error, not a huge allocation.
-- **fast resize.** `fast_image_resize` picks simd at runtime and falls back to scalar code. no `target-cpu=native` needed.
-- **few dependencies.** four pinned crates, no cli framework, no proc macros, no duplicate codecs.
-- **predictable behaviour.** jpeg alpha is composited onto white, gif stores one frame, and the docs only list what has been tested.
-- **no unsafe.** no `unsafe` blocks, and one global rayon pool for row work.
+pixl turns images into whatever you need without sending them anywhere. give it a file, chain operations in order, and write the result in any supported format. it runs locally, uses one rgba8 buffer internally, and checks every dimension before allocating memory.
 
-> [!note]
-> pixl is not an imagemagick clone. there is no processing graph, no plugin system, and no animated gif or icc profile support yet. use imagemagick if you need those.
+no account. no network. no telemetry. no daemon.
+
+## why pixl
+
+- **private by design.** everything runs on your machine. no cloud, no hosted service.
+- **no GPU requirement.** portable cpu builds with runtime simd detection.
+- **built for terminal use.** a small binary, ordered operations, predictable output.
+- **useful output.** six lossless or lossy formats, alpha-aware compositing, gradients.
+- **scriptable.** errors go to stderr, exit codes are non-zero on failure.
+
+## sponsor
+
+<p align="center">
+  <strong>help keep pixl independent.</strong>
+  <br>
+  if pixl makes your workflow a little better, consider supporting its continued development.
+  <br>
+  your support helps make room for maintenance, testing, better documentation and thoughtful improvements.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sponsors/programmersd21">
+    <img src="https://img.shields.io/badge/sponsor_on_github-support_pixl-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="sponsor pixl on GitHub">
+  </a>
+</p>
+
+<p align="center">
+  sponsorship is completely optional. using pixl, sharing it, reporting bugs and contributing code are just as appreciated.
+</p>
 
 ## install
 
-requires rust 1.88 or newer.
+### cargo
+
+requires rust 1.88 or later, plus the build prerequisites below.
 
 ```sh
 cargo build --release -p pixl-cli
-./target/release/pixl --version
 ```
 
-<details>
-<summary>why rust 1.88?</summary>
+the installed executable is `pixl`, found at `target/release/pixl`.
 
-the `image` crate sets the floor at 1.88. the workspace uses edition 2024 and resolver 3. see [docs/dependencies.md](docs/dependencies.md) for the full dependency list.
+### build prerequisites
 
-</details>
+| requirement | when it is needed |
+|:--|:--|
+| rust 1.88 or later | building from source |
+| cargo | installing and running pixl |
+| network access | fetching crates on the first build |
 
-## usage
+## quick start
+
+launch the tool on a file:
 
 ```sh
-# resize and convert to webp
 pixl input.png -resize 1920x1080 output.webp
+```
 
-# blur
-pixl input.png -blur 0x8 output.png
+or chain operations in order:
 
-# chain operations, applied in order
+```sh
 pixl input.png -grayscale -flip h output.qoi
+pixl input.png -blur 0x8 output.png
+pixl input.png -crop 800x600+0+0 output.png
+pixl input.png -rotate 90 output.png
+```
 
-# inspect and compare
+inspect and compare:
+
+```sh
 pixl identify input.png
 pixl compare original.png modified.png
 ```
 
 run `pixl --help` for every operation.
 
-### commands
+### useful commands
 
-| command | description |
-|:--|:--|
-| `pixl <input> [ops] <output>` | apply operations in order and write the output |
-| `pixl identify <input>...` | show dimensions, format and byte count |
-| `pixl compare <first> <second>` | show differing bytes and the largest channel delta |
-| `pixl --help` | list all operations |
-| `pixl --version` | print the version |
+```sh
+pixl photo.png -resize 800x0 smaller.png
+pixl photo.png -gamma 220 -contrast 30 output.png
+pixl photo.png -composite overlay.png+10+10 output.png
+pixl photo.png -append other.png+h output.png
+pixl photo.png -gradient 800x400+#ff0000ff+#0000ffff output.png
+```
 
-### operations
+### command-line reference
 
 | operation | value | example |
 |:--|:--|:--|
@@ -114,6 +148,30 @@ run `pixl --help` for every operation.
 
 colours are eight hex digits: `rrggbbaa`.
 
+## features
+
+| capability | details |
+|:--|:--|
+| six formats | png, jpeg, webp, bmp, gif and qoi, decode and encode |
+| geometry | resize, crop, rotate, flip, append |
+| colour | grayscale, brightness, contrast, gamma, gradient |
+| filtering | gaussian blur, sharpen |
+| compositing | source-over alpha composite at an offset |
+| inspection | `identify` for dimensions, `compare` for channel deltas |
+| safety | dimension and pixel limits before allocation |
+| simd | runtime detection with portable scalar fallback |
+| parallelism | one global rayon pool, no nested pools |
+
+## commands
+
+| command | what it does |
+|:--|:--|
+| `pixl <input> [ops] <output>` | apply operations in order and write the output |
+| `pixl identify <input>...` | show dimensions, format and byte count |
+| `pixl compare <first> <second>` | show differing bytes and the largest channel delta |
+| `pixl --help` | list all operations |
+| `pixl --version` | print the version |
+
 ### formats
 
 | format | decode | encode | note |
@@ -125,16 +183,20 @@ colours are eight hex digits: `rrggbbaa`.
 | gif | yes | yes | first frame only, static output |
 | qoi | yes | yes | through `qoi` |
 
-## design
+## how it works
 
 ```mermaid
-flowchart LR
-    a[input file] --> b[detect + decode]
-    b --> c[rgba8 image]
-    c --> d[ordered operations]
-    d --> e[encode]
-    e --> f[output file]
+flowchart TD
+    A["input file"] --> B{"detect format"}
+    B --> C["decode to rgba8"]
+    C --> D["operations in order"]
+    D --> E["encode to chosen format"]
+    E --> F["output file"]
 ```
+
+URL fetching is not used. transcription, processing and encoding all happen on your machine.
+
+## design
 
 decoding always produces rgba8, so operations never branch on the source format. dimensions and allocation are checked before a buffer exists. resize uses precomputed coefficients with runtime cpu detection, and blur is a separable convolution.
 
@@ -151,27 +213,6 @@ decoding always produces rgba8, so operations never branch on the source format.
 colour conversion is a few functions in core and ops, and scratch buffers stay local to the operation that uses them. separate crates would add layers without solving a problem.
 
 </details>
-
-## development
-
-```sh
-cargo fmt --all -- --check
-cargo check --workspace --all-targets --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo doc --workspace --no-deps
-cargo bench -p pixl-ops
-```
-
-benchmarks print numbers measured on the machine that ran them. read [contributing.md](CONTRIBUTING.md) before opening a pull request.
-
-## ai disclosure
-
-llms helped write this project. everything was reviewed and tested by a human. see [ai_policy.md](AI_POLICY.md).
-
-## license
-
-licensed under either of [mit](LICENSE-MIT) or [apache 2.0](LICENSE-APACHE), at your option.
 
 ## preview
 
@@ -204,6 +245,27 @@ every image below was produced from `assets/original.png` with the pixl binary. 
     <td align="center"><img src="assets/effects/photo.jpeg" alt="castle encoded as jpeg" width="220"><br><sub><code>.jpg</code> output</sub></td>
   </tr>
 </table>
+
+## development
+
+```sh
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo doc --workspace --no-deps
+cargo bench -p pixl-ops
+```
+
+benchmarks print numbers measured on the machine that ran them. read [contributing.md](CONTRIBUTING.md) before opening a pull request.
+
+## ai disclosure
+
+llms helped write this project. everything was reviewed and tested by a human. see [ai_policy.md](AI_POLICY.md).
+
+## license
+
+licensed under either of [mit](LICENSE-MIT) or [apache 2.0](LICENSE-APACHE), at your option.
 
 ---
 
