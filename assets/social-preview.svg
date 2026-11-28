@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <rect width="1280" height="640" fill="#11111b"/>
+
+  <g transform="translate(96 96)">
+    <rect width="28" height="28" fill="#cba6f7"/>
+    <rect x="30" width="28" height="28" fill="#89b4fa"/>
+    <rect y="30" width="28" height="28" fill="#94e2d5"/>
+    <rect x="30" y="30" width="28" height="28" fill="#f5c2e7"/>
+  </g>
+
+  <text x="640" y="330" text-anchor="middle" fill="#cdd6f4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="148" font-weight="700" letter-spacing="-8">pixl</text>
+  <text x="640" y="408" text-anchor="middle" fill="#a6adc8" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="400">image processing, without the ceremony</text>
+
+  <path d="M96 520H1184" stroke="#313244"/>
+</svg>
