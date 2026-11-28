@@ -1,0 +1,22 @@
+[package]
+name = "pixl-cli"
+description = "command-line interface for pixl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pixl"
+path = "src/main.rs"
+
+[dependencies]
+pixl-core = { path = "../pixl-core" }
+pixl-codecs = { path = "../pixl-codecs" }
+pixl-ops = { path = "../pixl-ops" }
+
+[dev-dependencies]
+pixl-codecs = { path = "../pixl-codecs" }
+
+[lints]
+workspace = true

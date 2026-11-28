@@ -1,0 +1,287 @@
+//! codec detection, decoding and encoding for pixl.
+//!
+//! all decoded images are normalised to rgba8 so operations never branch on
+//! source format. qoi is handled directly; other formats use the `image` crate.
+
+use std::fmt;
+use std::io::Cursor;
+
+use image::ImageReader;
+use pixl_core::{Image, Limits, PixelFormat};
+
+/// a supported image format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// png.
+    Png,
+    /// jpeg.
+    Jpeg,
+    /// webp.
+    WebP,
+    /// bmp.
+    Bmp,
+    /// gif.
+    Gif,
+    /// quite okay image.
+    Qoi,
+}
+
+impl Format {
+    /// selects a format from a file extension (case-insensitive).
+    pub fn from_ext(ext: &str) -> Option<Self> {
+        match ext.to_ascii_lowercase().as_str() {
+            "png" => Some(Self::Png),
+            "jpg" | "jpeg" => Some(Self::Jpeg),
+            "webp" => Some(Self::WebP),
+            "bmp" => Some(Self::Bmp),
+            "gif" => Some(Self::Gif),
+            "qoi" => Some(Self::Qoi),
+            _ => None,
+        }
+    }
+
+    /// canonical file extension.
+    pub const fn ext(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Jpeg => "jpg",
+            Self::WebP => "webp",
+            Self::Bmp => "bmp",
+            Self::Gif => "gif",
+            Self::Qoi => "qoi",
+        }
+    }
+
+    fn image_format(self) -> Option<image::ImageFormat> {
+        match self {
+            Self::Png => Some(image::ImageFormat::Png),
+            Self::Jpeg => Some(image::ImageFormat::Jpeg),
+            Self::WebP => Some(image::ImageFormat::WebP),
+            Self::Bmp => Some(image::ImageFormat::Bmp),
+            Self::Gif => Some(image::ImageFormat::Gif),
+            Self::Qoi => None,
+        }
+    }
+}
+
+/// codec error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// the format could not be identified from the input bytes.
+    UnknownFormat,
+    /// the format is recognised but not supported.
+    UnsupportedFormat,
+    /// decoding failed.
+    Decode(String),
+    /// encoding failed.
+    Encode(String),
+    /// the decoded image exceeded the configured limits.
+    Limit(pixl_core::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownFormat => write!(f, "cannot detect image format"),
+            Self::UnsupportedFormat => write!(f, "unsupported image format"),
+            Self::Decode(msg) => write!(f, "decode failed: {msg}"),
+            Self::Encode(msg) => write!(f, "encode failed: {msg}"),
+            Self::Limit(err) => write!(f, "image limit exceeded: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+const QOI_MAGIC: &[u8; 4] = b"qoif";
+
+/// detects a format from the leading bytes of a file.
+pub fn detect(bytes: &[u8]) -> Option<Format> {
+    if bytes.len() >= 4 && &bytes[..4] == QOI_MAGIC {
+        return Some(Format::Qoi);
+    }
+    match image::guess_format(bytes) {
+        Ok(image::ImageFormat::Png) => Some(Format::Png),
+        Ok(image::ImageFormat::Jpeg) => Some(Format::Jpeg),
+        Ok(image::ImageFormat::WebP) => Some(Format::WebP),
+        Ok(image::ImageFormat::Bmp) => Some(Format::Bmp),
+        Ok(image::ImageFormat::Gif) => Some(Format::Gif),
+        _ => None,
+    }
+}
+
+/// decodes bytes into a contiguous rgba8 image, enforcing `limits`.
+pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
+    let format = detect(bytes).ok_or(Error::UnknownFormat)?;
+    match format {
+        Format::Qoi => decode_qoi(bytes, limits),
+        _ => decode_image(bytes, limits),
+    }
+}
+
+fn decode_image(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
+    let reader = ImageReader::new(Cursor::new(bytes));
+    let reader = reader
+        .with_guessed_format()
+        .map_err(|e| Error::Decode(e.to_string()))?;
+    let dynamic = reader.decode().map_err(|e| Error::Decode(e.to_string()))?;
+    let rgba = dynamic.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    Image::from_data(width, height, PixelFormat::Rgba8, rgba.into_raw(), limits)
+        .map_err(Error::Limit)
+}
+
+fn decode_qoi(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
+    let header = qoi::decode_header(bytes).map_err(|e| Error::Decode(e.to_string()))?;
+    let pixels = u64::from(header.width) * u64::from(header.height);
+    if header.width > limits.max_dimension || header.height > limits.max_dimension {
+        return Err(Error::Limit(pixl_core::Error::DimensionExceeded {
+            dimension: header.width.max(header.height),
+            limit: limits.max_dimension,
+        }));
+    }
+    if pixels > limits.max_pixels {
+        return Err(Error::Limit(pixl_core::Error::LimitExceeded {
+            pixels,
+            limit: limits.max_pixels,
+        }));
+    }
+    let (_, decoded) = qoi::decode_to_vec(bytes).map_err(|e| Error::Decode(e.to_string()))?;
+    Image::from_data(
+        header.width,
+        header.height,
+        PixelFormat::Rgba8,
+        decoded,
+        limits,
+    )
+    .map_err(Error::Limit)
+}
+
+/// encodes an image in the requested format.
+pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
+    let rgba = image.to_rgba8();
+    match format {
+        Format::Qoi => qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
+            .map_err(|e| Error::Encode(e.to_string())),
+        Format::Jpeg => {
+            let rgb = image.to_rgb8_on_white();
+            let buffer =
+                image::RgbImage::from_raw(rgb.width(), rgb.height(), rgb.as_bytes().to_vec())
+                    .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
+            let mut out = Cursor::new(Vec::new());
+            buffer
+                .write_to(&mut out, image::ImageFormat::Jpeg)
+                .map_err(|e| Error::Encode(e.to_string()))?;
+            Ok(out.into_inner())
+        }
+        _ => {
+            let buffer =
+                image::RgbaImage::from_raw(rgba.width(), rgba.height(), rgba.as_bytes().to_vec())
+                    .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
+            let mut out = Cursor::new(Vec::new());
+            buffer
+                .write_to(
+                    &mut out,
+                    format.image_format().ok_or(Error::UnsupportedFormat)?,
+                )
+                .map_err(|e| Error::Encode(e.to_string()))?;
+            Ok(out.into_inner())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_image() -> Image {
+        let mut img = Image::new(4, 3, PixelFormat::Rgba8, Limits::default()).unwrap();
+        for (i, b) in img.as_bytes_mut().iter_mut().enumerate() {
+            *b = (i * 37) as u8;
+        }
+        img
+    }
+
+    #[test]
+    fn detects_qoi_magic() {
+        assert_eq!(detect(b"qoif\x00\x00\x00\x01"), Some(Format::Qoi));
+    }
+
+    #[test]
+    fn format_from_extension() {
+        assert_eq!(Format::from_ext("PNG"), Some(Format::Png));
+        assert_eq!(Format::from_ext("jpeg"), Some(Format::Jpeg));
+        assert_eq!(Format::from_ext("qoi"), Some(Format::Qoi));
+        assert_eq!(Format::from_ext("xyz"), None);
+    }
+
+    #[test]
+    fn png_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Png).unwrap();
+        assert_eq!(detect(&bytes), Some(Format::Png));
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.as_bytes(), img.as_bytes());
+    }
+
+    #[test]
+    fn qoi_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Qoi).unwrap();
+        assert_eq!(detect(&bytes), Some(Format::Qoi));
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.as_bytes(), img.as_bytes());
+    }
+
+    #[test]
+    fn bmp_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Bmp).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.as_bytes(), img.as_bytes());
+    }
+
+    #[test]
+    fn jpeg_round_trip_is_lossy() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Jpeg).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.width(), 4);
+        assert_eq!(decoded.height(), 3);
+    }
+
+    #[test]
+    fn gif_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Gif).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.width(), 4);
+        assert_eq!(decoded.height(), 3);
+    }
+
+    #[test]
+    fn webp_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::WebP).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!(decoded.width(), 4);
+        assert_eq!(decoded.height(), 3);
+    }
+
+    #[test]
+    fn rejects_unknown_format() {
+        assert_eq!(
+            decode(b"not an image", Limits::default()),
+            Err(Error::UnknownFormat)
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_file() {
+        let bytes = b"\x89PNG\r\n\x1a\n";
+        assert!(matches!(
+            decode(bytes, Limits::default()),
+            Err(Error::Decode(_))
+        ));
+    }
+}

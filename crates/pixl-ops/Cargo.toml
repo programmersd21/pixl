@@ -1,0 +1,22 @@
+[package]
+name = "pixl-ops"
+description = "image processing operations for pixl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pixl-core = { path = "../pixl-core" }
+fast_image_resize.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+pixl-codecs = { path = "../pixl-codecs" }
+
+[[bench]]
+name = "throughput"
+harness = false
+
+[lints]
+workspace = true

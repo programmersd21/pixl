@@ -1,0 +1,15 @@
+[package]
+name = "pixl-codecs"
+description = "image decoding and encoding for pixl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pixl-core = { path = "../pixl-core" }
+image.workspace = true
+qoi = "=0.4.1"
+
+[lints]
+workspace = true

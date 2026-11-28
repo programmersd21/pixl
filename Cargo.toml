@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/pixl-core",
+    "crates/pixl-codecs",
+    "crates/pixl-ops",
+    "crates/pixl-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+fast_image_resize = "=6.2.0"
+rayon = "=1.12.0"
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
