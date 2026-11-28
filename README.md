@@ -1,8 +1,6 @@
-<div align="center">
+<h1 align="center">pixl</h1>
 
-# pixl
-
-native rust image processing, right in your terminal.
+<p align="center">native rust image processing, right in your terminal.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/rust-2024-cba6f7?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="rust 2024">
@@ -209,12 +207,8 @@ every image below was produced from `assets/original.png` with the pixl binary. 
 
 ---
 
-<p align="center">
-  built for people who like small, correct tools.
-  <br>
-  <a href="https://github.com/programmersd21/pixl">source code</a> |
-  <a href="https://github.com/programmersd21/pixl/issues">report an issue</a> |
-  <a href="AI_POLICY.md">ai policy</a>
-</p>
+built for people who like small, correct tools.
 
-</div>
+[source code](https://github.com/programmersd21/pixl) |
+[report an issue](https://github.com/programmersd21/pixl/issues) |
+[ai policy](AI_POLICY.md)
