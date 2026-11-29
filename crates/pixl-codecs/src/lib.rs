@@ -187,14 +187,21 @@ pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
         Format::Qoi => qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
             .map_err(|e| Error::Encode(e.to_string())),
         Format::Ico => Err(Error::UnsupportedFormat),
-        Format::Jpeg => {
+        Format::Pnm | Format::Jpeg => {
             let rgb = image.to_rgb8_on_white();
             let buffer =
                 image::RgbImage::from_raw(rgb.width(), rgb.height(), rgb.as_bytes().to_vec())
                     .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
             let mut out = Cursor::new(Vec::new());
             buffer
-                .write_to(&mut out, image::ImageFormat::Jpeg)
+                .write_to(
+                    &mut out,
+                    if format == Format::Jpeg {
+                        image::ImageFormat::Jpeg
+                    } else {
+                        image::ImageFormat::Pnm
+                    },
+                )
                 .map_err(|e| Error::Encode(e.to_string()))?;
             Ok(out.into_inner())
         }
@@ -236,6 +243,9 @@ mod tests {
         assert_eq!(Format::from_ext("PNG"), Some(Format::Png));
         assert_eq!(Format::from_ext("jpeg"), Some(Format::Jpeg));
         assert_eq!(Format::from_ext("qoi"), Some(Format::Qoi));
+        assert_eq!(Format::from_ext("tga"), Some(Format::Tga));
+        assert_eq!(Format::from_ext("ppm"), Some(Format::Pnm));
+        assert_eq!(Format::from_ext("ico"), Some(Format::Ico));
         assert_eq!(Format::from_ext("xyz"), None);
     }
 
