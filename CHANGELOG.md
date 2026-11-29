@@ -9,7 +9,7 @@ and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0
 
 ### added
 
-- tga and pnm decoding and encoding, including ppm, pgm and pbm extension aliases.
+- tga and pnm decoding and encoding, with the `ppm` extension alias.
 - ico decoding through the image codec backend.
 - decoder dimension and allocation limits configured before generic image decoding.
 - workspace package version set to 0.2.0.
