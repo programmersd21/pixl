@@ -476,14 +476,23 @@ mod tests {
     fn fallible_clone_enforces_limits() {
         let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
         let limits = Limits { max_dimension: 1, max_pixels: 1 };
-        assert!(matches!(image.try_clone(limits), Err(Error::DimensionExceeded { .. })));
+        assert!(matches!(
+            image.try_clone(limits),
+            Err(Error::DimensionExceeded { .. })
+        ));
     }
 
     #[test]
     fn fallible_conversion_enforces_limits() {
         let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
         let limits = Limits { max_dimension: 1, max_pixels: 1 };
-        assert_eq!(image.try_to_rgba8(limits), Err(Error::DimensionExceeded { dimension: 2, limit: 1 }));
+        assert_eq!(
+            image.try_to_rgba8(limits),
+            Err(Error::DimensionExceeded {
+                dimension: 2,
+                limit: 1
+            })
+        );
     }
 
     #[test]
