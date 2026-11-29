@@ -201,7 +201,7 @@ URL fetching is not used. transcription, processing and encoding all happen on y
 
 ## design
 
-decoding always produces rgba8, so operations never branch on the source format. decoder dimension and allocation limits are configured before decoding; individual operations validate output dimensions before allocating. resize uses precomputed coefficients with runtime cpu detection, and blur is a separable convolution.
+decoding always produces rgba8, so operations never branch on the source format. dimensions and pixel limits are checked before decoding; decoder allocation limits are also configured, though codec-level limits are not a complete sandbox. resize and blur filter premultiplied alpha to avoid transparent-edge colour fringes. resize uses precomputed coefficients with runtime cpu detection, and blur is a separable convolution.
 
 | crate | role |
 |:--|:--|
