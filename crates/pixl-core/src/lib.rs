@@ -34,6 +34,8 @@ pub enum Error {
     OutOfBounds,
     /// the pixel format does not support the requested operation.
     UnsupportedFormat,
+    /// memory allocation failed.
+    AllocationFailed,
 }
 
 impl fmt::Display for Error {
@@ -52,6 +54,7 @@ impl fmt::Display for Error {
             }
             Self::OutOfBounds => write!(f, "pixel coordinate out of bounds"),
             Self::UnsupportedFormat => write!(f, "unsupported pixel format"),
+            Self::AllocationFailed => write!(f, "image allocation failed"),
         }
     }
 }
@@ -124,11 +127,14 @@ impl Image {
         limits: Limits,
     ) -> Result<Self, Error> {
         let len = checked_len(width, height, format, limits)?;
+        let mut data = Vec::new();
+        data.try_reserve_exact(len).map_err(|_| Error::AllocationFailed)?;
+        data.resize(len, 0);
         Ok(Self {
             width,
             height,
             format,
-            data: vec![0; len],
+            data,
         })
     }
 
@@ -220,17 +226,17 @@ impl Image {
 
     /// converts to rgb8, compositing alpha onto white.
     pub fn to_rgb8_on_white(&self) -> Self {
-        let rgba = self.to_rgba8();
-        let mut out = Image::new(
-            rgba.width,
-            rgba.height,
-            PixelFormat::Rgb8,
-            Limits {
-                max_dimension: u32::MAX,
-                max_pixels: u64::MAX,
-            },
-        )
-        .expect("rgb conversion is checked by source dimensions");
+        self.try_to_rgb8_on_white(Limits {
+            max_dimension: u32::MAX,
+            max_pixels: u64::MAX,
+        })
+        .expect("rgb conversion allocation failed")
+    }
+
+    /// converts to rgb8, enforcing caller-supplied limits and reporting allocation failure.
+    pub fn try_to_rgb8_on_white(&self, limits: Limits) -> Result<Self, Error> {
+        let rgba = self.try_to_rgba8(limits)?;
+        let mut out = Image::new(rgba.width, rgba.height, PixelFormat::Rgb8, limits)?;
         for (src, dst) in rgba
             .data
             .as_chunks::<4>()
@@ -238,33 +244,38 @@ impl Image {
             .iter()
             .zip(out.data.as_chunks_mut::<3>().0.iter_mut())
         {
-            let a = u16::from(src[3]);
-            for c in 0..3 {
-                let value = u16::from(src[c]) * a + 255 * (255 - a);
-                dst[c] = (value / 255) as u8;
+            let alpha = u16::from(src[3]);
+            for channel in 0..3 {
+                let value = u16::from(src[channel]) * alpha + 255 * (255 - alpha);
+                dst[channel] = (value / 255) as u8;
             }
         }
-        out
+        Ok(out)
     }
 
     /// converts to rgba8, expanding grayscale and adding opaque alpha.
     pub fn to_rgba8(&self) -> Self {
+        self.try_to_rgba8(Limits {
+            max_dimension: u32::MAX,
+            max_pixels: u64::MAX,
+        })
+        .expect("rgba conversion allocation failed")
+    }
+
+    /// converts to rgba8 while enforcing limits and reporting allocation failure.
+    pub fn try_to_rgba8(&self, limits: Limits) -> Result<Self, Error> {
+        validate_dimensions(self.width, self.height, PixelFormat::Rgba8, limits)?;
         if self.format == PixelFormat::Rgba8 {
-            return self.clone();
+            let mut data = Vec::new();
+            data.try_reserve_exact(self.data.len())
+                .map_err(|_| Error::AllocationFailed)?;
+            data.extend_from_slice(&self.data);
+            return Image::from_data(self.width, self.height, PixelFormat::Rgba8, data, limits);
         }
-        let mut out = Image::new(
-            self.width,
-            self.height,
-            PixelFormat::Rgba8,
-            Limits {
-                max_dimension: u32::MAX,
-                max_pixels: u64::MAX,
-            },
-        )
-        .expect("rgba conversion is checked by source dimensions");
+        let mut out = Image::new(self.width, self.height, PixelFormat::Rgba8, limits)?;
         for y in 0..self.height {
-            let src = self.row(y).expect("row is in bounds");
-            let dst = out.row_mut(y).expect("row is in bounds");
+            let src = self.row(y).ok_or(Error::OutOfBounds)?;
+            let dst = out.row_mut(y).ok_or(Error::OutOfBounds)?;
             match self.format {
                 PixelFormat::Rgb8 => {
                     for (src, dst) in src
@@ -297,7 +308,7 @@ impl Image {
                 PixelFormat::Rgba8 => unreachable!(),
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -423,6 +434,13 @@ mod tests {
         assert_eq!(img.row(1), Some(&[6, 7, 8, 9, 10, 11][..]));
         assert_eq!(img.pixel(1, 0), Some(&[3, 4, 5][..]));
         assert_eq!(img.pixel(2, 0), None);
+    }
+
+    #[test]
+    fn fallible_conversion_enforces_limits() {
+        let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
+        let limits = Limits { max_dimension: 1, max_pixels: 1 };
+        assert_eq!(image.try_to_rgba8(limits), Err(Error::DimensionExceeded { dimension: 2, limit: 1 }));
     }
 
     #[test]
