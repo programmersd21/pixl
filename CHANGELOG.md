@@ -43,6 +43,6 @@ and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0
 ### changed
 
 - validation runs before allocation so oversized inputs cannot trigger large allocations.
-- gaussian blur rejects sigma values above 1000 to bound kernel allocation.
+- gaussian blur accepts finite sigma values from 0.01 through 100 to bound kernel allocation.
 
 [0.1.0]: https://github.com/programmersd21/pixl/releases/tag/v0.1.0
