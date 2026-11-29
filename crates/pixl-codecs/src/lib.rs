@@ -7,7 +7,7 @@ use std::fmt;
 use std::io::Cursor;
 
 use image::ImageReader;
-use pixl_core::{Image, Limits, PixelFormat};
+use pixl_core::{Image, Limits, PixelFormat, validate_dimensions};
 
 /// a supported image format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,12 +144,15 @@ pub fn decode_with_format(bytes: &[u8], format: Format, limits: Limits) -> Resul
 
 fn decode_image(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, Error> {
     let image_format = format.image_format().ok_or(Error::UnsupportedFormat)?;
+    let mut dimension_reader = ImageReader::with_format(Cursor::new(bytes), image_format);
+    dimension_reader.limits(decoder_limits(limits));
+    let (width, height) = dimension_reader
+        .into_dimensions()
+        .map_err(|e| Error::Decode(e.to_string()))?;
+    validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
+
     let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format);
-    let mut decoder_limits = image::Limits::default();
-    decoder_limits.max_image_width = Some(limits.max_dimension);
-    decoder_limits.max_image_height = Some(limits.max_dimension);
-    decoder_limits.max_alloc = Some(limits.max_pixels.saturating_mul(4));
-    reader.limits(decoder_limits);
+    reader.limits(decoder_limits(limits));
     let dynamic = reader.decode().map_err(|e| Error::Decode(e.to_string()))?;
     let rgba = dynamic.into_rgba8();
     let (width, height) = rgba.dimensions();
@@ -157,21 +160,18 @@ fn decode_image(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, E
         .map_err(Error::Limit)
 }
 
+fn decoder_limits(limits: Limits) -> image::Limits {
+    let mut decoder_limits = image::Limits::default();
+    decoder_limits.max_image_width = Some(limits.max_dimension);
+    decoder_limits.max_image_height = Some(limits.max_dimension);
+    decoder_limits.max_alloc = Some(limits.max_pixels.saturating_mul(4));
+    decoder_limits
+}
+
 fn decode_qoi(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
     let header = qoi::decode_header(bytes).map_err(|e| Error::Decode(e.to_string()))?;
-    let pixels = u64::from(header.width) * u64::from(header.height);
-    if header.width > limits.max_dimension || header.height > limits.max_dimension {
-        return Err(Error::Limit(pixl_core::Error::DimensionExceeded {
-            dimension: header.width.max(header.height),
-            limit: limits.max_dimension,
-        }));
-    }
-    if pixels > limits.max_pixels {
-        return Err(Error::Limit(pixl_core::Error::LimitExceeded {
-            pixels,
-            limit: limits.max_pixels,
-        }));
-    }
+    validate_dimensions(header.width, header.height, PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
     let (_, decoded) = qoi::decode_to_vec(bytes).map_err(|e| Error::Decode(e.to_string()))?;
     Image::from_data(
         header.width,
@@ -347,6 +347,13 @@ mod tests {
     #[test]
     fn ico_is_decode_only() {
         assert_eq!(encode(&test_image(), Format::Ico), Err(Error::UnsupportedFormat));
+    }
+
+    #[test]
+    fn rejects_pixel_limit_before_decode() {
+        let bytes = encode(&test_image(), Format::Png).unwrap();
+        let limits = Limits { max_dimension: 10, max_pixels: 4 };
+        assert!(matches!(decode(&bytes, limits), Err(Error::Limit(_))));
     }
 
     #[test]
