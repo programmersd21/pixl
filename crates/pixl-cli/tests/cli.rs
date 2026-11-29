@@ -141,3 +141,64 @@ fn unknown_operation_fails_cleanly() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("unknown operation"));
 }
+#[test]
+fn identify_decodes_tga_from_extension() {
+    let dir = temp_dir();
+    let input = dir.join("in.tga");
+    let image = solid(3, 2, [10, 20, 30, 255]);
+    fs::write(&input, encode(&image, Format::Tga).unwrap()).unwrap();
+    let out = pixl().arg("identify").arg(&input).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("3x2 tga"), "{text}");
+}
+
+#[test]
+fn output_replaces_existing_file() {
+    let dir = temp_dir();
+    let input = dir.join("in.png");
+    let output = dir.join("out.png");
+    write_input(&input, &solid(1, 1, [200, 100, 50, 255]));
+    write_input(&output, &solid(1, 1, [0, 0, 0, 255]));
+    let out = pixl()
+        .arg(&input)
+        .arg("-grayscale")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let decoded = decode(&fs::read(&output).unwrap(), Limits::default()).unwrap();
+    let pixel = decoded.pixel(0, 0).unwrap();
+    assert_eq!(pixel[0], pixel[1]);
+    assert_eq!(pixel[1], pixel[2]);
+}
+
+#[test]
+fn input_can_also_be_the_output_path() {
+    let dir = temp_dir();
+    let path = dir.join("same.png");
+    write_input(&path, &solid(1, 1, [200, 100, 50, 255]));
+    let out = pixl()
+        .arg(&path)
+        .arg("-grayscale")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let decoded = decode(&fs::read(&path).unwrap(), Limits::default()).unwrap();
+    let pixel = decoded.pixel(0, 0).unwrap();
+    assert_eq!(pixel[0], pixel[1]);
+    assert_eq!(pixel[1], pixel[2]);
+}
+
+#[test]
+fn compare_rejects_different_dimensions() {
+    let dir = temp_dir();
+    let a = dir.join("a.png");
+    let b = dir.join("b.png");
+    write_input(&a, &solid(1, 1, [0, 0, 0, 255]));
+    write_input(&b, &solid(2, 1, [0, 0, 0, 255]));
+    let out = pixl().arg("compare").arg(&a).arg(&b).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("different dimensions"));
+}
