@@ -94,7 +94,11 @@ pub fn resize(
     resizer
         .resize(&src, &mut dst, &options)
         .map_err(|e| Error::Resize(e.to_string()))?;
-    let mut pixels = dst.buffer().to_vec();
+    let mut pixels = Vec::new();
+    pixels
+        .try_reserve_exact(dst.buffer().len())
+        .map_err(|_| Error::Limit(pixl_core::Error::AllocationFailed))?;
+    pixels.extend_from_slice(dst.buffer());
     for pixel in pixels.chunks_exact_mut(4) {
         let alpha = u16::from(pixel[3]);
         if alpha == 0 {
@@ -377,7 +381,11 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
     let src = image.as_bytes();
 
     let row_len = w as usize * 4;
-    let mut horizontal = vec![0u8; src.len()];
+    let mut horizontal = Vec::new();
+    horizontal
+        .try_reserve_exact(src.len())
+        .map_err(|_| Error::Limit(pixl_core::Error::AllocationFailed))?;
+    horizontal.resize(src.len(), 0);
     horizontal
         .par_chunks_mut(row_len)
         .enumerate()
@@ -467,7 +475,7 @@ pub fn composite(
         .map_err(Error::Limit)?;
     validate_dimensions(overlay.width(), overlay.height(), PixelFormat::Rgba8, limits)
         .map_err(Error::Limit)?;
-    let mut out = base.clone();
+    let mut out = base.try_clone(limits).map_err(Error::Limit)?;
     let bw = base.width() as i64;
     let bh = base.height() as i64;
     let ow = overlay.width() as i64;
