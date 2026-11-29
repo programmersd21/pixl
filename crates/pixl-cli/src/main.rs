@@ -152,13 +152,21 @@ fn process(args: &[String]) -> Result<(), String> {
 
 fn atomic_write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(0);
-    let parent = output.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let name = output.file_name().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "output path has no file name"))?;
+    let parent = output
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if output.file_name().is_none() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "output path has no file name",
+        ));
+    }
     let mut temp_path = None;
     let mut file = None;
     for _ in 0..32 {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{}.pixl-{}-{id}.tmp", name.to_string_lossy(), std::process::id()));
+        let candidate = parent.join(format!(".pixl-{}-{id}.tmp", std::process::id()));
         match OpenOptions::new().write(true).create_new(true).open(&candidate) {
             Ok(created) => {
                 temp_path = Some(candidate);
@@ -169,8 +177,15 @@ fn atomic_write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
             Err(error) => return Err(error),
         }
     }
-    let temp_path = temp_path.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::AlreadyExists, "could not reserve a temporary output file"))?;
-    let mut file = file.expect("temporary path and file are created together");
+    let temp_path = temp_path.ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "could not reserve a temporary output file",
+        )
+    })?;
+    let mut file = file.ok_or_else(|| {
+        std::io::Error::other("temporary output file handle was not created")
+    })?;
     let result = (|| {
         file.write_all(bytes)?;
         file.sync_all()?;
