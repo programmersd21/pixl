@@ -142,6 +142,8 @@ pub fn crop(
     limits: Limits,
 ) -> Result<Image, Error> {
     require_rgba(image)?;
+    validate_dimensions(image.width(), image.height(), PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
     let x64 = u64::from(x);
     let y64 = u64::from(y);
     if x64 + u64::from(width) > u64::from(image.width())
