@@ -296,6 +296,9 @@ fn luma(r: u8, g: u8, b: u8) -> u8 {
 
 /// adjusts brightness by adding `amount` to each color channel.
 pub fn brightness(image: &Image, amount: i16, limits: Limits) -> Result<Image, Error> {
+    if !(-255..=255).contains(&amount) {
+        return Err(Error::InvalidArgument("brightness must be -255..255".into()));
+    }
     map_channels(image, limits, |v, _| {
         clamp_i16(i32::from(v) + i32::from(amount))
     })
@@ -394,7 +397,8 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
             for x in 0..w as i32 {
                 let mut acc = [0.0; 4];
                 for (k, weight) in weights.iter().enumerate() {
-                    let sx = (x + k as i32 - radius).clamp(0, w as i32 - 1) as usize;
+                    let sx = (i64::from(x) + k as i64 - i64::from(radius))
+                        .clamp(0, i64::from(w) - 1) as usize;
                     let offset = sx * 4;
                     let alpha = f64::from(src_row[offset + 3]) / 255.0;
                     for c in 0..3 {
@@ -417,7 +421,8 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
             for x in 0..w as usize {
                 let mut acc = [0.0; 4];
                 for (k, weight) in weights.iter().enumerate() {
-                    let sy = (y as i32 + k as i32 - radius).clamp(0, h as i32 - 1) as usize;
+                    let sy = (y as i64 + k as i64 - i64::from(radius))
+                        .clamp(0, i64::from(h) - 1) as usize;
                     let offset = sy * w as usize * 4 + x * 4;
                     for c in 0..4 {
                         acc[c] += f64::from(horizontal[offset + c]) * weight;
@@ -707,6 +712,13 @@ mod tests {
         assert_eq!(px[0], px[1]);
         assert_eq!(px[1], px[2]);
         assert_eq!(px[3], 128);
+    }
+
+    #[test]
+    fn brightness_rejects_out_of_range_amounts() {
+        let img = solid(1, 1, [0, 0, 0, 255]);
+        assert!(brightness(&img, 256, Limits::default()).is_err());
+        assert!(brightness(&img, -256, Limits::default()).is_err());
     }
 
     #[test]
