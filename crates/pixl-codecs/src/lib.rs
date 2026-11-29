@@ -137,11 +137,7 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
 }
 
 /// decodes bytes using an explicitly supplied format, including formats without magic bytes.
-pub fn decode_with_format(
-    bytes: &[u8],
-    format: Format,
-    limits: Limits,
-) -> Result<Image, Error> {
+pub fn decode_with_format(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, Error> {
     match format {
         Format::Qoi => decode_qoi(bytes, limits),
         _ => decode_image(bytes, format, limits),
@@ -155,8 +151,7 @@ fn decode_image(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, E
     let (width, height) = dimension_reader
         .into_dimensions()
         .map_err(|e| Error::Decode(e.to_string()))?;
-    validate_dimensions(width, height, PixelFormat::Rgba8, limits)
-        .map_err(Error::Limit)?;
+    validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
 
     let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format);
     reader.limits(decoder_limits(limits));
@@ -196,11 +191,7 @@ pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
 }
 
 /// encodes an image while enforcing conversion limits.
-pub fn encode_with_limits(
-    image: &Image,
-    format: Format,
-    limits: Limits,
-) -> Result<Vec<u8>, Error> {
+pub fn encode_with_limits(image: &Image, format: Format, limits: Limits) -> Result<Vec<u8>, Error> {
     match format {
         Format::Qoi => {
             let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
@@ -349,18 +340,31 @@ mod tests {
         let bytes = encode(&img, Format::Pnm).unwrap();
         let decoded = decode(&bytes, Limits::default()).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (4, 3));
-        assert!(decoded.as_bytes().chunks_exact(4).all(|pixel| pixel[3] == 255));
+        assert!(
+            decoded
+                .as_bytes()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[3] == 255)
+        );
     }
 
     #[test]
     fn ico_is_decode_only() {
-        assert_eq!(encode(&test_image(), Format::Ico), Err(Error::UnsupportedFormat));
+        assert_eq!(
+            encode(&test_image(), Format::Ico),
+            Err(Error::UnsupportedFormat)
+        );
     }
 
     #[test]
     fn rejects_pixel_limit_before_decode() {
         let bytes = encode(&test_image(), Format::Png).unwrap();
-        let limits = Limits { max_dimension: 10, max_pixels: 4 };
+        let limits = Limits {
+            max_dimension: 10,
+            max_pixels: 4,
+        };
         assert!(matches!(decode(&bytes, limits), Err(Error::Limit(_))));
     }
 

@@ -79,8 +79,7 @@ fn read_image(path: &str, limits: Limits) -> Result<(Image, Vec<u8>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
     let format = format_for_path(path, &bytes)
         .ok_or_else(|| format!("{path}: cannot detect image format"))?;
-    let image = decode_with_format(&bytes, format, limits)
-        .map_err(|e| format!("{path}: {e}"))?;
+    let image = decode_with_format(&bytes, format, limits).map_err(|e| format!("{path}: {e}"))?;
     Ok((image, bytes))
 }
 
@@ -116,7 +115,10 @@ fn compare(args: &[String]) -> Result<(), String> {
     if (a.width(), a.height()) != (b.width(), b.height()) {
         return Err(format!(
             "cannot compare images with different dimensions: {}x{} vs {}x{}",
-            a.width(), a.height(), b.width(), b.height()
+            a.width(),
+            a.height(),
+            b.width(),
+            b.height()
         ));
     }
     let mut different = 0u64;
@@ -184,7 +186,11 @@ fn atomic_write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
     for _ in 0..32 {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let candidate = parent.join(format!(".pixl-{}-{id}.tmp", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
             Ok(created) => {
                 temp_path = Some(candidate);
                 file = Some(created);
@@ -200,9 +206,8 @@ fn atomic_write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
             "could not reserve a temporary output file",
         )
     })?;
-    let mut file = file.ok_or_else(|| {
-        std::io::Error::other("temporary output file handle was not created")
-    })?;
+    let mut file =
+        file.ok_or_else(|| std::io::Error::other("temporary output file handle was not created"))?;
     let result = (|| {
         file.write_all(bytes)?;
         file.sync_all()?;

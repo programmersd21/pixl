@@ -475,7 +475,10 @@ mod tests {
     #[test]
     fn fallible_clone_enforces_limits() {
         let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
-        let limits = Limits { max_dimension: 1, max_pixels: 1 };
+        let limits = Limits {
+            max_dimension: 1,
+            max_pixels: 1,
+        };
         assert!(matches!(
             image.try_clone(limits),
             Err(Error::DimensionExceeded { .. })
@@ -485,7 +488,10 @@ mod tests {
     #[test]
     fn fallible_conversion_enforces_limits() {
         let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
-        let limits = Limits { max_dimension: 1, max_pixels: 1 };
+        let limits = Limits {
+            max_dimension: 1,
+            max_pixels: 1,
+        };
         assert_eq!(
             image.try_to_rgba8(limits),
             Err(Error::DimensionExceeded {
@@ -497,14 +503,8 @@ mod tests {
 
     #[test]
     fn converts_la8_to_rgb_on_white() {
-        let image = Image::from_data(
-            1,
-            1,
-            PixelFormat::La8,
-            vec![100, 128],
-            Limits::default(),
-        )
-        .unwrap();
+        let image =
+            Image::from_data(1, 1, PixelFormat::La8, vec![100, 128], Limits::default()).unwrap();
         let rgb = image.try_to_rgb8_on_white(Limits::default()).unwrap();
         assert_eq!(rgb.as_bytes(), &[177, 177, 177]);
     }

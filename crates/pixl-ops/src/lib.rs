@@ -89,7 +89,9 @@ pub fn resize(
         }
     }
     let mut dst = images::Image::new(width, height, PixelType::U8x4);
-    let options = ResizeOptions::new().resize_alg(filter.alg()).use_alpha(false);
+    let options = ResizeOptions::new()
+        .resize_alg(filter.alg())
+        .use_alpha(false);
     let mut resizer = Resizer::new();
     resizer
         .resize(&src, &mut dst, &options)
@@ -297,7 +299,9 @@ fn luma(r: u8, g: u8, b: u8) -> u8 {
 /// adjusts brightness by adding `amount` to each color channel.
 pub fn brightness(image: &Image, amount: i16, limits: Limits) -> Result<Image, Error> {
     if !(-255..=255).contains(&amount) {
-        return Err(Error::InvalidArgument("brightness must be -255..255".into()));
+        return Err(Error::InvalidArgument(
+            "brightness must be -255..255".into(),
+        ));
     }
     map_channels(image, limits, |v, _| {
         clamp_i16(i32::from(v) + i32::from(amount))
@@ -421,8 +425,8 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
             for x in 0..w as usize {
                 let mut acc = [0.0; 4];
                 for (k, weight) in weights.iter().enumerate() {
-                    let sy = (y as i64 + k as i64 - i64::from(radius))
-                        .clamp(0, i64::from(h) - 1) as usize;
+                    let sy = (y as i64 + k as i64 - i64::from(radius)).clamp(0, i64::from(h) - 1)
+                        as usize;
                     let offset = sy * w as usize * 4 + x * 4;
                     for c in 0..4 {
                         acc[c] += f64::from(horizontal[offset + c]) * weight;
@@ -478,8 +482,13 @@ pub fn composite(
     require_rgba(overlay)?;
     validate_dimensions(base.width(), base.height(), PixelFormat::Rgba8, limits)
         .map_err(Error::Limit)?;
-    validate_dimensions(overlay.width(), overlay.height(), PixelFormat::Rgba8, limits)
-        .map_err(Error::Limit)?;
+    validate_dimensions(
+        overlay.width(),
+        overlay.height(),
+        PixelFormat::Rgba8,
+        limits,
+    )
+    .map_err(Error::Limit)?;
     let mut out = base.try_clone(limits).map_err(Error::Limit)?;
     let bw = base.width() as i64;
     let bh = base.height() as i64;
@@ -537,16 +546,16 @@ pub fn append(base: &Image, other: &Image, axis: Axis, limits: Limits) -> Result
     require_rgba(other)?;
     let (width, height) = match axis {
         Axis::Horizontal => (
-            base.width().checked_add(other.width()).ok_or_else(|| {
-                Error::InvalidArgument("appended width overflows".into())
-            })?,
+            base.width()
+                .checked_add(other.width())
+                .ok_or_else(|| Error::InvalidArgument("appended width overflows".into()))?,
             base.height().max(other.height()),
         ),
         Axis::Vertical => (
             base.width().max(other.width()),
-            base.height().checked_add(other.height()).ok_or_else(|| {
-                Error::InvalidArgument("appended height overflows".into())
-            })?,
+            base.height()
+                .checked_add(other.height())
+                .ok_or_else(|| Error::InvalidArgument("appended height overflows".into()))?,
         ),
     };
     let mut out = empty_like(width, height, limits)?;
@@ -751,7 +760,7 @@ mod tests {
         img.as_bytes_mut()[..4].copy_from_slice(&[255, 0, 0, 0]);
         img.as_bytes_mut()[4..8].copy_from_slice(&[0, 0, 255, 255]);
         let out = gaussian_blur(&img, 1.0, Limits::default()).unwrap();
-        for pixel in out.as_bytes().chunks_exact(4) {
+        for pixel in out.as_bytes().as_chunks::<4>().0 {
             if pixel[3] > 0 {
                 assert_eq!(pixel[0], 0);
                 assert!(pixel[2] > 0);
@@ -765,7 +774,7 @@ mod tests {
         img.as_bytes_mut()[..4].copy_from_slice(&[255, 0, 0, 0]);
         img.as_bytes_mut()[4..8].copy_from_slice(&[0, 0, 255, 255]);
         let out = resize(&img, 8, 1, Filter::Bilinear, Limits::default()).unwrap();
-        for pixel in out.as_bytes().chunks_exact(4) {
+        for pixel in out.as_bytes().as_chunks::<4>().0 {
             if pixel[3] > 0 {
                 assert_eq!(pixel[0], 0);
                 assert!(pixel[2] > 0);
@@ -799,7 +808,10 @@ mod tests {
     fn composite_enforces_limits_for_both_images() {
         let base = solid(2, 2, [0, 0, 0, 255]);
         let overlay = solid(1, 1, [0, 0, 0, 255]);
-        let limits = Limits { max_dimension: 1, max_pixels: 1 };
+        let limits = Limits {
+            max_dimension: 1,
+            max_pixels: 1,
+        };
         assert!(composite(&base, &overlay, 0, 0, limits).is_err());
         assert!(composite(&overlay, &base, 0, 0, limits).is_err());
     }
@@ -817,7 +829,10 @@ mod tests {
         let base = solid(1, 1, [10, 20, 30, 255]);
         let overlay = solid(1, 1, [200, 100, 50, 255]);
         assert!(composite(&base, &overlay, i64::MAX, i64::MAX, Limits::default()).is_ok());
-        assert_eq!(composite(&base, &overlay, i64::MAX, 0, Limits::default()).unwrap(), base);
+        assert_eq!(
+            composite(&base, &overlay, i64::MAX, 0, Limits::default()).unwrap(),
+            base
+        );
     }
 
     #[test]

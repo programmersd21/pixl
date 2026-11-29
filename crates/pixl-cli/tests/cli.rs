@@ -148,7 +148,11 @@ fn identify_decodes_tga_from_extension() {
     let image = solid(3, 2, [10, 20, 30, 255]);
     fs::write(&input, encode(&image, Format::Tga).unwrap()).unwrap();
     let out = pixl().arg("identify").arg(&input).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("3x2 tga"), "{text}");
 }
@@ -166,7 +170,11 @@ fn output_replaces_existing_file() {
         .arg(&output)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let decoded = decode(&fs::read(&output).unwrap(), Limits::default()).unwrap();
     let pixel = decoded.pixel(0, 0).unwrap();
     assert_eq!(pixel[0], pixel[1]);
@@ -184,7 +192,11 @@ fn input_can_also_be_the_output_path() {
         .arg(&path)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let decoded = decode(&fs::read(&path).unwrap(), Limits::default()).unwrap();
     let pixel = decoded.pixel(0, 0).unwrap();
     assert_eq!(pixel[0], pixel[1]);
