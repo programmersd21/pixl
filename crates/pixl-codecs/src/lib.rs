@@ -24,6 +24,12 @@ pub enum Format {
     Gif,
     /// quite okay image.
     Qoi,
+    /// truevision targa.
+    Tga,
+    /// portable anymap.
+    Pnm,
+    /// windows icon.
+    Ico,
 }
 
 impl Format {
@@ -36,6 +42,9 @@ impl Format {
             "bmp" => Some(Self::Bmp),
             "gif" => Some(Self::Gif),
             "qoi" => Some(Self::Qoi),
+            "tga" => Some(Self::Tga),
+            "pnm" | "ppm" | "pgm" | "pbm" => Some(Self::Pnm),
+            "ico" => Some(Self::Ico),
             _ => None,
         }
     }
@@ -49,6 +58,9 @@ impl Format {
             Self::Bmp => "bmp",
             Self::Gif => "gif",
             Self::Qoi => "qoi",
+            Self::Tga => "tga",
+            Self::Pnm => "pnm",
+            Self::Ico => "ico",
         }
     }
 
@@ -60,6 +72,9 @@ impl Format {
             Self::Bmp => Some(image::ImageFormat::Bmp),
             Self::Gif => Some(image::ImageFormat::Gif),
             Self::Qoi => None,
+            Self::Tga => Some(image::ImageFormat::Tga),
+            Self::Pnm => Some(image::ImageFormat::Pnm),
+            Self::Ico => Some(image::ImageFormat::Ico),
         }
     }
 }
@@ -106,6 +121,9 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
         Ok(image::ImageFormat::WebP) => Some(Format::WebP),
         Ok(image::ImageFormat::Bmp) => Some(Format::Bmp),
         Ok(image::ImageFormat::Gif) => Some(Format::Gif),
+        Ok(image::ImageFormat::Tga) => Some(Format::Tga),
+        Ok(image::ImageFormat::Pnm) => Some(Format::Pnm),
+        Ok(image::ImageFormat::Ico) => Some(Format::Ico),
         _ => None,
     }
 }
@@ -121,9 +139,14 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
 
 fn decode_image(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
     let reader = ImageReader::new(Cursor::new(bytes));
-    let reader = reader
+    let mut reader = reader
         .with_guessed_format()
         .map_err(|e| Error::Decode(e.to_string()))?;
+    let mut decoder_limits = image::Limits::default();
+    decoder_limits.max_image_width = Some(limits.max_dimension);
+    decoder_limits.max_image_height = Some(limits.max_dimension);
+    decoder_limits.max_alloc = Some(limits.max_pixels.saturating_mul(4));
+    reader.limits(decoder_limits);
     let dynamic = reader.decode().map_err(|e| Error::Decode(e.to_string()))?;
     let rgba = dynamic.into_rgba8();
     let (width, height) = rgba.dimensions();
@@ -163,6 +186,7 @@ pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
     match format {
         Format::Qoi => qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
             .map_err(|e| Error::Encode(e.to_string())),
+        Format::Ico => Err(Error::UnsupportedFormat),
         Format::Jpeg => {
             let rgb = image.to_rgb8_on_white();
             let buffer =
