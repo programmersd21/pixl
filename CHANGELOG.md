@@ -16,7 +16,8 @@ and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0
 
 ### changed
 
-- gaussian blur validates the source against caller limits before allocating scratch memory.
+- gaussian blur validates the source against caller limits before allocating scratch memory and filters premultiplied alpha.
+- resize filters premultiplied alpha without applying the resizer's built-in alpha pass twice.
 - gaussian blur sigma is constrained to a practical finite range of 0.01 through 100.
 - append dimensions use checked addition and return an error on overflow.
 - composite offsets use checked signed addition instead of overflowing.
