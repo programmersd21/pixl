@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use pixl_codecs::{Format, decode, detect, encode};
+use pixl_codecs::{Format, decode_with_format, detect, encode};
 use pixl_core::{Image, Limits};
 use pixl_ops as ops;
 
@@ -65,7 +65,17 @@ fn run(args: &[String]) -> Result<(), String> {
 
 fn read_image(path: &str, limits: Limits) -> Result<(Image, Vec<u8>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let image = decode(&bytes, limits).map_err(|e| format!("{path}: {e}"))?;
+    let format = detect(&bytes).or_else(|| {
+        Path::new(path)
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .and_then(Format::from_ext)
+    });
+    let image = match format {
+        Some(format) => decode_with_format(&bytes, format, limits),
+        None => Err(pixl_codecs::Error::UnknownFormat),
+    }
+    .map_err(|e| format!("{path}: {e}"))?;
     Ok((image, bytes))
 }
 
@@ -76,7 +86,15 @@ fn identify(args: &[String]) -> Result<(), String> {
     let limits = Limits::default();
     for path in args {
         let (image, bytes) = read_image(path, limits)?;
-        let format = detect(&bytes).map(|f| f.ext()).unwrap_or("unknown");
+        let format = detect(&bytes)
+            .or_else(|| {
+                Path::new(path)
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .and_then(Format::from_ext)
+            })
+            .map(Format::ext)
+            .unwrap_or("unknown");
         println!(
             "{}: {}x{} {} {} bytes",
             path,
