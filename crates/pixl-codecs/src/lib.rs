@@ -135,7 +135,11 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
 }
 
 /// decodes bytes using an explicitly supplied format, including formats without magic bytes.
-pub fn decode_with_format(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, Error> {
+pub fn decode_with_format(
+    bytes: &[u8],
+    format: Format,
+    limits: Limits,
+) -> Result<Image, Error> {
     match format {
         Format::Qoi => decode_qoi(bytes, limits),
         _ => decode_image(bytes, format, limits),
@@ -149,7 +153,8 @@ fn decode_image(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, E
     let (width, height) = dimension_reader
         .into_dimensions()
         .map_err(|e| Error::Decode(e.to_string()))?;
-    validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
+    validate_dimensions(width, height, PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
 
     let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format);
     reader.limits(decoder_limits(limits));
@@ -204,9 +209,9 @@ pub fn encode_with_limits(
         Format::Pnm | Format::Jpeg => {
             let rgb = image.try_to_rgb8_on_white(limits).map_err(Error::Limit)?;
             let mut pixels = Vec::new();
-            pixels.try_reserve_exact(rgb.as_bytes().len()).map_err(|_| {
-                Error::Limit(pixl_core::Error::AllocationFailed)
-            })?;
+            pixels
+                .try_reserve_exact(rgb.as_bytes().len())
+                .map_err(|_| Error::Limit(pixl_core::Error::AllocationFailed))?;
             pixels.extend_from_slice(rgb.as_bytes());
             let buffer = image::RgbImage::from_raw(rgb.width(), rgb.height(), pixels)
                 .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
@@ -226,9 +231,9 @@ pub fn encode_with_limits(
         _ => {
             let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
             let mut pixels = Vec::new();
-            pixels.try_reserve_exact(rgba.as_bytes().len()).map_err(|_| {
-                Error::Limit(pixl_core::Error::AllocationFailed)
-            })?;
+            pixels
+                .try_reserve_exact(rgba.as_bytes().len())
+                .map_err(|_| Error::Limit(pixl_core::Error::AllocationFailed))?;
             pixels.extend_from_slice(rgba.as_bytes());
             let buffer = image::RgbaImage::from_raw(rgba.width(), rgba.height(), pixels)
                 .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
