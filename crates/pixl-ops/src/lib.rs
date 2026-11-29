@@ -82,20 +82,31 @@ pub fn resize(
     validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
     let mut src = images::Image::new(image.width(), image.height(), PixelType::U8x4);
     src.buffer_mut().copy_from_slice(image.as_bytes());
+    for pixel in src.buffer_mut().chunks_exact_mut(4) {
+        let alpha = u16::from(pixel[3]);
+        for channel in &mut pixel[..3] {
+            *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
+        }
+    }
     let mut dst = images::Image::new(width, height, PixelType::U8x4);
     let options = ResizeOptions::new().resize_alg(filter.alg());
     let mut resizer = Resizer::new();
     resizer
         .resize(&src, &mut dst, &options)
         .map_err(|e| Error::Resize(e.to_string()))?;
-    let out = Image::from_data(
-        width,
-        height,
-        PixelFormat::Rgba8,
-        dst.buffer().to_vec(),
-        limits,
-    )
-    .map_err(Error::Limit)?;
+    let mut pixels = dst.buffer().to_vec();
+    for pixel in pixels.chunks_exact_mut(4) {
+        let alpha = u16::from(pixel[3]);
+        if alpha == 0 {
+            pixel[..3].fill(0);
+        } else {
+            for channel in &mut pixel[..3] {
+                *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        }
+    }
+    let out = Image::from_data(width, height, PixelFormat::Rgba8, pixels, limits)
+        .map_err(Error::Limit)?;
     Ok(out)
 }
 
@@ -374,9 +385,11 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
                 for (k, weight) in weights.iter().enumerate() {
                     let sx = (x + k as i32 - radius).clamp(0, w as i32 - 1) as usize;
                     let offset = sx * 4;
-                    for c in 0..4 {
-                        acc[c] += f64::from(src_row[offset + c]) * weight;
+                    let alpha = f64::from(src_row[offset + 3]) / 255.0;
+                    for c in 0..3 {
+                        acc[c] += f64::from(src_row[offset + c]) * alpha * weight;
                     }
+                    acc[3] += f64::from(src_row[offset + 3]) * weight;
                 }
                 let d = x as usize * 4;
                 for c in 0..4 {
@@ -400,8 +413,14 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
                     }
                 }
                 let d = x * 4;
-                for c in 0..4 {
-                    row[d + c] = acc[c].round().clamp(0.0, 255.0) as u8;
+                let alpha = acc[3].clamp(0.0, 255.0);
+                row[d + 3] = alpha.round() as u8;
+                if alpha == 0.0 {
+                    row[d..d + 3].fill(0);
+                } else {
+                    for c in 0..3 {
+                        row[d + c] = (acc[c] * 255.0 / alpha).round().clamp(0.0, 255.0) as u8;
+                    }
                 }
             }
         });
@@ -432,9 +451,11 @@ pub fn sharpen(image: &Image, sigma: f64, amount: f64, limits: Limits) -> Result
 }
 
 /// composites `overlay` on top of `base` using source-over alpha blending.
-pub fn composite(base: &Image, overlay: &Image, x: i64, y: i64) -> Result<Image, Error> {
+pub fn composite(base: &Image, overlay: &Image, x: i64, y: i64, limits: Limits) -> Result<Image, Error> {
     require_rgba(base)?;
     require_rgba(overlay)?;
+    validate_dimensions(base.width(), base.height(), PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
+    validate_dimensions(overlay.width(), overlay.height(), PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
     let mut out = base.clone();
     let bw = base.width() as i64;
     let bh = base.height() as i64;
@@ -719,7 +740,7 @@ mod tests {
     fn composite_transparent_overlay_is_noop() {
         let base = solid(2, 2, [10, 20, 30, 255]);
         let overlay = solid(1, 1, [200, 200, 200, 0]);
-        let out = composite(&base, &overlay, 0, 0).unwrap();
+        let out = composite(&base, &overlay, 0, 0, Limits::default()).unwrap();
         assert_eq!(out.pixel(0, 0), base.pixel(0, 0));
     }
 
@@ -727,15 +748,15 @@ mod tests {
     fn composite_handles_extreme_offsets_without_overflow() {
         let base = solid(1, 1, [10, 20, 30, 255]);
         let overlay = solid(1, 1, [200, 100, 50, 255]);
-        assert!(composite(&base, &overlay, i64::MAX, i64::MAX).is_ok());
-        assert_eq!(composite(&base, &overlay, i64::MAX, 0).unwrap(), base);
+        assert!(composite(&base, &overlay, i64::MAX, i64::MAX, Limits::default()).is_ok());
+        assert_eq!(composite(&base, &overlay, i64::MAX, 0, Limits::default()).unwrap(), base);
     }
 
     #[test]
     fn composite_opaque_overlay_replaces() {
         let base = solid(2, 2, [10, 20, 30, 255]);
         let overlay = solid(1, 1, [200, 100, 50, 255]);
-        let out = composite(&base, &overlay, 1, 1).unwrap();
+        let out = composite(&base, &overlay, 1, 1, Limits::default()).unwrap();
         assert_eq!(out.pixel(1, 1), Some(&[200, 100, 50, 255][..]));
         assert_eq!(out.pixel(0, 0), base.pixel(0, 0));
     }
