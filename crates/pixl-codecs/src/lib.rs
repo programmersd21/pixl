@@ -189,7 +189,11 @@ pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
 }
 
 /// encodes an image while enforcing conversion limits.
-pub fn encode_with_limits(image: &Image, format: Format, limits: Limits) -> Result<Vec<u8>, Error> {
+pub fn encode_with_limits(
+    image: &Image,
+    format: Format,
+    limits: Limits,
+) -> Result<Vec<u8>, Error> {
     match format {
         Format::Qoi => {
             let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
