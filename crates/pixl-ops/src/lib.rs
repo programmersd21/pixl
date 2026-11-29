@@ -76,6 +76,8 @@ pub fn resize(
     limits: Limits,
 ) -> Result<Image, Error> {
     require_rgba(image)?;
+    validate_dimensions(image.width(), image.height(), PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
     let (width, height) = resolve_dimensions(image.width(), image.height(), width, height)?;
     validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
     let mut src = images::Image::new(image.width(), image.height(), PixelType::U8x4);
@@ -589,6 +591,16 @@ mod tests {
     }
 
     #[test]
+    fn resize_enforces_source_limits() {
+        let img = solid(4, 4, [0, 0, 0, 255]);
+        let limits = Limits {
+            max_dimension: 2,
+            max_pixels: 4,
+        };
+        assert!(resize(&img, 1, 1, Filter::Nearest, limits).is_err());
+    }
+
+    #[test]
     fn resize_preserves_aspect() {
         let img = solid(4, 2, [0, 0, 0, 255]);
         let out = resize(&img, 8, 0, Filter::Nearest, Limits::default()).unwrap();
@@ -709,6 +721,14 @@ mod tests {
         let overlay = solid(1, 1, [200, 200, 200, 0]);
         let out = composite(&base, &overlay, 0, 0).unwrap();
         assert_eq!(out.pixel(0, 0), base.pixel(0, 0));
+    }
+
+    #[test]
+    fn composite_handles_extreme_offsets_without_overflow() {
+        let base = solid(1, 1, [10, 20, 30, 255]);
+        let overlay = solid(1, 1, [200, 100, 50, 255]);
+        assert!(composite(&base, &overlay, i64::MAX, i64::MAX).is_ok());
+        assert_eq!(composite(&base, &overlay, i64::MAX, 0).unwrap(), base);
     }
 
     #[test]
