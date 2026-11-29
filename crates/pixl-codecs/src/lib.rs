@@ -187,16 +187,22 @@ pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
 
 /// encodes an image while enforcing conversion limits.
 pub fn encode_with_limits(image: &Image, format: Format, limits: Limits) -> Result<Vec<u8>, Error> {
-    let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
     match format {
-        Format::Qoi => qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
-            .map_err(|e| Error::Encode(e.to_string())),
+        Format::Qoi => {
+            let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
+            qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
+                .map_err(|e| Error::Encode(e.to_string()))
+        }
         Format::Ico => Err(Error::UnsupportedFormat),
         Format::Pnm | Format::Jpeg => {
             let rgb = image.try_to_rgb8_on_white(limits).map_err(Error::Limit)?;
-            let buffer =
-                image::RgbImage::from_raw(rgb.width(), rgb.height(), rgb.as_bytes().to_vec())
-                    .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
+            let mut pixels = Vec::new();
+            pixels.try_reserve_exact(rgb.as_bytes().len()).map_err(|_| {
+                Error::Limit(pixl_core::Error::AllocationFailed)
+            })?;
+            pixels.extend_from_slice(rgb.as_bytes());
+            let buffer = image::RgbImage::from_raw(rgb.width(), rgb.height(), pixels)
+                .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
             let mut out = Cursor::new(Vec::new());
             buffer
                 .write_to(
@@ -211,9 +217,14 @@ pub fn encode_with_limits(image: &Image, format: Format, limits: Limits) -> Resu
             Ok(out.into_inner())
         }
         _ => {
-            let buffer =
-                image::RgbaImage::from_raw(rgba.width(), rgba.height(), rgba.as_bytes().to_vec())
-                    .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
+            let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
+            let mut pixels = Vec::new();
+            pixels.try_reserve_exact(rgba.as_bytes().len()).map_err(|_| {
+                Error::Limit(pixl_core::Error::AllocationFailed)
+            })?;
+            pixels.extend_from_slice(rgba.as_bytes());
+            let buffer = image::RgbaImage::from_raw(rgba.width(), rgba.height(), pixels)
+                .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
             let mut out = Cursor::new(Vec::new());
             buffer
                 .write_to(
