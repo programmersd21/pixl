@@ -18,6 +18,7 @@
   <a href="https://github.com/programmersd21/pixl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/programmersd21/pixl/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&labelColor=313244&color=fab387&label=ci" alt="ci status"></a>
   <img src="https://img.shields.io/badge/msrv-1.88-a6e3a1?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="msrv 1.88">
   <img src="https://img.shields.io/badge/simd-runtime-89b4fa?style=for-the-badge&logo=rust&logoColor=white&labelColor=313244" alt="runtime simd">
+  <a href="https://aur.archlinux.org/packages/pixl-bin"><img src="https://img.shields.io/aur/version/pixl-bin?style=for-the-badge&logo=archlinux&logoColor=white&labelColor=313244&color=cba6f7&label=aur" alt="aur version"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-mit%2Fapache-f5e0dc?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=313244" alt="mit or apache 2.0"></a>
   <a href="https://github.com/sponsors/programmersd21"><img src="https://img.shields.io/badge/sponsor-support_pixl-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=313244" alt="sponsor pixl"></a>
 </p>
@@ -83,6 +84,20 @@ cargo build --release -p pixl-cli
 ```
 
 the installed executable is `pixl`, found at `target/release/pixl`.
+
+### aur
+
+on arch linux, install the prebuilt binary package:
+
+```sh
+yay -S pixl-bin
+```
+
+or with paru:
+
+```sh
+paru -S pixl-bin
+```
 
 ### build prerequisites
 
