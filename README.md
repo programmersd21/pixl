@@ -3,7 +3,7 @@
 <p align="center">
   <strong>native rust image processing, right in your terminal.</strong>
   <br>
-  local inference · rgba8 · checked limits · six formats
+  local processing · rgba8 · bounded decode · nine formats
 </p>
 
 <table>
@@ -49,7 +49,7 @@ no account. no network. no telemetry. no daemon.
 - **private by design.** everything runs on your machine. no cloud, no hosted service.
 - **no GPU requirement.** portable cpu builds with runtime simd detection.
 - **built for terminal use.** a small binary, ordered operations, predictable output.
-- **useful output.** six lossless or lossy formats, alpha-aware compositing, gradients.
+- **useful output.** nine formats, alpha-aware compositing, gradients and filters.
 - **scriptable.** errors go to stderr, exit codes are non-zero on failure.
 
 ## sponsor
@@ -152,7 +152,7 @@ colours are eight hex digits: `rrggbbaa`.
 
 | capability | details |
 |:--|:--|
-| six formats | png, jpeg, webp, bmp, gif and qoi, decode and encode |
+| nine formats | png, jpeg, webp, bmp, gif, qoi, tga and pnm; ico decoding |
 | geometry | resize, crop, rotate, flip, append |
 | colour | grayscale, brightness, contrast, gamma, gradient |
 | filtering | gaussian blur, sharpen |
@@ -182,6 +182,9 @@ colours are eight hex digits: `rrggbbaa`.
 | bmp | yes | yes | rgba8 round trip tested |
 | gif | yes | yes | first frame only, static output |
 | qoi | yes | yes | through `qoi` |
+| tga | yes | yes | truevision targa |
+| pnm | yes | yes | portable anymap; ppm, pgm and pbm aliases |
+| ico | yes | no | decode-only |
 
 ## how it works
 
@@ -198,7 +201,7 @@ URL fetching is not used. transcription, processing and encoding all happen on y
 
 ## design
 
-decoding always produces rgba8, so operations never branch on the source format. dimensions and allocation are checked before a buffer exists. resize uses precomputed coefficients with runtime cpu detection, and blur is a separable convolution.
+decoding always produces rgba8, so operations never branch on the source format. decoder dimension and allocation limits are configured before decoding; individual operations validate output dimensions before allocating. resize uses precomputed coefficients with runtime cpu detection, and blur is a separable convolution.
 
 | crate | role |
 |:--|:--|
@@ -261,7 +264,7 @@ benchmarks print numbers measured on the machine that ran them. read [contributi
 
 ## ai disclosure
 
-llms helped write this project. everything was reviewed and tested by a human. see [ai_policy.md](AI_POLICY.md).
+llms assisted with implementation and documentation. run the full check suite before treating this revision as release-ready. see [ai_policy.md](AI_POLICY.md).
 
 ## license
 
