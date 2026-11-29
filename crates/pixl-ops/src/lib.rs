@@ -101,7 +101,8 @@ pub fn resize(
             pixel[..3].fill(0);
         } else {
             for channel in &mut pixel[..3] {
-                *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
+                *channel =
+                    ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
             }
         }
     }
@@ -451,11 +452,19 @@ pub fn sharpen(image: &Image, sigma: f64, amount: f64, limits: Limits) -> Result
 }
 
 /// composites `overlay` on top of `base` using source-over alpha blending.
-pub fn composite(base: &Image, overlay: &Image, x: i64, y: i64, limits: Limits) -> Result<Image, Error> {
+pub fn composite(
+    base: &Image,
+    overlay: &Image,
+    x: i64,
+    y: i64,
+    limits: Limits,
+) -> Result<Image, Error> {
     require_rgba(base)?;
     require_rgba(overlay)?;
-    validate_dimensions(base.width(), base.height(), PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
-    validate_dimensions(overlay.width(), overlay.height(), PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
+    validate_dimensions(base.width(), base.height(), PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
+    validate_dimensions(overlay.width(), overlay.height(), PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
     let mut out = base.clone();
     let bw = base.width() as i64;
     let bh = base.height() as i64;
@@ -715,6 +724,34 @@ mod tests {
     }
 
     #[test]
+    fn blur_does_not_bleed_transparent_rgb() {
+        let mut img = solid(2, 1, [0, 0, 0, 255]);
+        img.as_bytes_mut()[..4].copy_from_slice(&[255, 0, 0, 0]);
+        img.as_bytes_mut()[4..8].copy_from_slice(&[0, 0, 255, 255]);
+        let out = gaussian_blur(&img, 1.0, Limits::default()).unwrap();
+        for pixel in out.as_bytes().chunks_exact(4) {
+            if pixel[3] > 0 {
+                assert_eq!(pixel[0], 0);
+                assert!(pixel[2] > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn resize_does_not_bleed_transparent_rgb() {
+        let mut img = solid(2, 1, [0, 0, 0, 255]);
+        img.as_bytes_mut()[..4].copy_from_slice(&[255, 0, 0, 0]);
+        img.as_bytes_mut()[4..8].copy_from_slice(&[0, 0, 255, 255]);
+        let out = resize(&img, 8, 1, Filter::Bilinear, Limits::default()).unwrap();
+        for pixel in out.as_bytes().chunks_exact(4) {
+            if pixel[3] > 0 {
+                assert_eq!(pixel[0], 0);
+                assert!(pixel[2] > 0);
+            }
+        }
+    }
+
+    #[test]
     fn blur_keeps_solid_colour() {
         let img = solid(3, 3, [100, 120, 140, 255]);
         let out = gaussian_blur(&img, 1.0, Limits::default()).unwrap();
@@ -734,6 +771,15 @@ mod tests {
         let img = solid(3, 3, [100, 120, 140, 255]);
         let out = sharpen(&img, 1.0, 1.0, Limits::default()).unwrap();
         assert_eq!(out.pixel(1, 1), Some(&[100, 120, 140, 255][..]));
+    }
+
+    #[test]
+    fn composite_enforces_limits_for_both_images() {
+        let base = solid(2, 2, [0, 0, 0, 255]);
+        let overlay = solid(1, 1, [0, 0, 0, 255]);
+        let limits = Limits { max_dimension: 1, max_pixels: 1 };
+        assert!(composite(&base, &overlay, 0, 0, limits).is_err());
+        assert!(composite(&overlay, &base, 0, 0, limits).is_err());
     }
 
     #[test]
