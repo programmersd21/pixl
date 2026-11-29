@@ -264,6 +264,8 @@ mod tests {
         assert_eq!(Format::from_ext("qoi"), Some(Format::Qoi));
         assert_eq!(Format::from_ext("tga"), Some(Format::Tga));
         assert_eq!(Format::from_ext("ppm"), Some(Format::Pnm));
+        assert_eq!(Format::from_ext("pgm"), None);
+        assert_eq!(Format::from_ext("pbm"), None);
         assert_eq!(Format::from_ext("ico"), Some(Format::Ico));
         assert_eq!(Format::from_ext("xyz"), None);
     }
