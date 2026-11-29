@@ -82,7 +82,7 @@ pub fn resize(
     validate_dimensions(width, height, PixelFormat::Rgba8, limits).map_err(Error::Limit)?;
     let mut src = images::Image::new(image.width(), image.height(), PixelType::U8x4);
     src.buffer_mut().copy_from_slice(image.as_bytes());
-    for pixel in src.buffer_mut().chunks_exact_mut(4) {
+    for pixel in src.buffer_mut().as_chunks_mut::<4>().0 {
         let alpha = u16::from(pixel[3]);
         for channel in &mut pixel[..3] {
             *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
@@ -99,14 +99,14 @@ pub fn resize(
         .try_reserve_exact(dst.buffer().len())
         .map_err(|_| Error::Limit(pixl_core::Error::AllocationFailed))?;
     pixels.extend_from_slice(dst.buffer());
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         let alpha = u16::from(pixel[3]);
         if alpha == 0 {
             pixel[..3].fill(0);
         } else {
             for channel in &mut pixel[..3] {
-                *channel =
-                    ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
+                let value = u16::from(*channel) * 255 + alpha / 2;
+                *channel = value.checked_div(alpha).unwrap_or(0).min(255) as u8;
             }
         }
     }
