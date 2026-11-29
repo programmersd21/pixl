@@ -89,7 +89,7 @@ pub fn resize(
         }
     }
     let mut dst = images::Image::new(width, height, PixelType::U8x4);
-    let options = ResizeOptions::new().resize_alg(filter.alg());
+    let options = ResizeOptions::new().resize_alg(filter.alg()).use_alpha(false);
     let mut resizer = Resizer::new();
     resizer
         .resize(&src, &mut dst, &options)
@@ -394,7 +394,7 @@ pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image,
         .enumerate()
         .for_each(|(y, dst_row)| {
             let src_row = &src[y * row_len..(y + 1) * row_len];
-            for x in 0..w as i32 {
+            for x in 0..w {
                 let mut acc = [0.0; 4];
                 for (k, weight) in weights.iter().enumerate() {
                     let sx = (i64::from(x) + k as i64 - i64::from(radius))
