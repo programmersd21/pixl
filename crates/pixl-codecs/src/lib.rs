@@ -303,6 +303,28 @@ mod tests {
     }
 
     #[test]
+    fn tga_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Tga).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (4, 3));
+    }
+
+    #[test]
+    fn pnm_round_trip() {
+        let img = test_image();
+        let bytes = encode(&img, Format::Pnm).unwrap();
+        let decoded = decode(&bytes, Limits::default()).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (4, 3));
+        assert!(decoded.as_bytes().chunks_exact(4).all(|pixel| pixel[3] == 255));
+    }
+
+    #[test]
+    fn ico_is_decode_only() {
+        assert_eq!(encode(&test_image(), Format::Ico), Err(Error::UnsupportedFormat));
+    }
+
+    #[test]
     fn rejects_unknown_format() {
         assert_eq!(
             decode(b"not an image", Limits::default()),
