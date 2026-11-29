@@ -94,15 +94,10 @@ fn compare(args: &[String]) -> Result<(), String> {
     let (a, _) = read_image(&args[0], limits)?;
     let (b, _) = read_image(&args[1], limits)?;
     if (a.width(), a.height()) != (b.width(), b.height()) {
-        println!(
-            "{}: dimensions differ ({}x{} vs {}x{})",
-            args[0],
-            a.width(),
-            a.height(),
-            b.width(),
-            b.height()
-        );
-        return Ok(());
+        return Err(format!(
+            "cannot compare images with different dimensions: {}x{} vs {}x{}",
+            a.width(), a.height(), b.width(), b.height()
+        ));
     }
     let mut different = 0u64;
     let mut max_delta = 0u8;
