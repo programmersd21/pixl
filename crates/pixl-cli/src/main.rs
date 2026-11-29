@@ -63,19 +63,22 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
+fn format_for_path(path: &str, bytes: &[u8]) -> Option<Format> {
+    let extension = Path::new(path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .and_then(Format::from_ext);
+    if extension == Some(Format::Tga) {
+        extension
+    } else {
+        detect(bytes).or(extension)
+    }
+}
+
 fn read_image(path: &str, limits: Limits) -> Result<(Image, Vec<u8>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let format = detect(&bytes).or_else(|| {
-        Path::new(path)
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .and_then(Format::from_ext)
-    });
-    let image = match format {
-        Some(format) => decode_with_format(&bytes, format, limits),
-        None => Err(pixl_codecs::Error::UnknownFormat),
-    }
-    .map_err(|e| format!("{path}: {e}"))?;
+    let format = format_for_path(path, &bytes).ok_or_else(|| format!("{path}: cannot detect image format"))?;
+    let image = decode_with_format(&bytes, format, limits).map_err(|e| format!("{path}: {e}"))?;
     Ok((image, bytes))
 }
 
@@ -86,13 +89,7 @@ fn identify(args: &[String]) -> Result<(), String> {
     let limits = Limits::default();
     for path in args {
         let (image, bytes) = read_image(path, limits)?;
-        let format = detect(&bytes)
-            .or_else(|| {
-                Path::new(path)
-                    .extension()
-                    .and_then(|extension| extension.to_str())
-                    .and_then(Format::from_ext)
-            })
+        let format = format_for_path(path, &bytes)
             .map(Format::ext)
             .unwrap_or("unknown");
         println!(
