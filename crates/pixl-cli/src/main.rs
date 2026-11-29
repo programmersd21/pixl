@@ -30,7 +30,7 @@ operations:
   -append file+axis    append file horizontally or vertically
   -gradient wxh+c1+c2  generate a horizontal gradient (hex rgba)
 
-formats: png, jpeg, webp, bmp, gif, qoi
+formats: png, jpeg, webp, bmp, gif, qoi, tga, pnm; ico decode-only
 ";
 
 fn main() -> ExitCode {
