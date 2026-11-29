@@ -110,7 +110,7 @@ impl std::error::Error for Error {}
 
 const QOI_MAGIC: &[u8; 4] = b"qoif";
 
-/// detects a format from the leading bytes of a file.
+/// detects formats with signatures; use `decode_with_format` for formats such as TGA without magic bytes.
 pub fn detect(bytes: &[u8]) -> Option<Format> {
     if bytes.len() >= 4 && &bytes[..4] == QOI_MAGIC {
         return Some(Format::Qoi);
@@ -128,7 +128,9 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     }
 }
 
-/// decodes bytes into a contiguous rgba8 image, enforcing `limits`.
+/// decodes signature-detectable bytes into rgba8, enforcing `limits`.
+///
+/// Use `decode_with_format` when the format is known but has no magic signature.
 pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
     let format = detect(bytes).ok_or(Error::UnknownFormat)?;
     decode_with_format(bytes, format, limits)
@@ -336,6 +338,7 @@ mod tests {
     fn tga_round_trip() {
         let img = test_image();
         let bytes = encode(&img, Format::Tga).unwrap();
+        assert_eq!(detect(&bytes), None);
         let decoded = decode_with_format(&bytes, Format::Tga, Limits::default()).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (4, 3));
     }
