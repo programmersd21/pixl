@@ -58,7 +58,7 @@ fn main() {
         resize(&image, 512, 384, Filter::Lanczos3, limits).unwrap()
     });
     bench("composite full frame", iterations, || {
-        composite(&image, &image, 0, 0).unwrap()
+        composite(&image, &image, 0, 0, limits).unwrap()
     });
     bench("append horizontal", iterations, || {
         pixl_ops::append(&image, &image, Axis::Horizontal, limits).unwrap()
