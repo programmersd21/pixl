@@ -235,19 +235,44 @@ impl Image {
 
     /// converts to rgb8, enforcing caller-supplied limits and reporting allocation failure.
     pub fn try_to_rgb8_on_white(&self, limits: Limits) -> Result<Self, Error> {
-        let rgba = self.try_to_rgba8(limits)?;
-        let mut out = Image::new(rgba.width, rgba.height, PixelFormat::Rgb8, limits)?;
-        for (src, dst) in rgba
-            .data
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(out.data.as_chunks_mut::<3>().0.iter_mut())
-        {
-            let alpha = u16::from(src[3]);
-            for channel in 0..3 {
-                let value = u16::from(src[channel]) * alpha + 255 * (255 - alpha);
-                dst[channel] = (value / 255) as u8;
+        let mut out = Image::new(self.width, self.height, PixelFormat::Rgb8, limits)?;
+        for y in 0..self.height {
+            let src = self.row(y).ok_or(Error::OutOfBounds)?;
+            let dst = out.row_mut(y).ok_or(Error::OutOfBounds)?;
+            match self.format {
+                PixelFormat::Rgb8 => dst.copy_from_slice(src),
+                PixelFormat::Rgba8 => {
+                    for (src, dst) in src
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(dst.as_chunks_mut::<3>().0.iter_mut())
+                    {
+                        let alpha = u16::from(src[3]);
+                        for channel in 0..3 {
+                            let value = u16::from(src[channel]) * alpha + 255 * (255 - alpha);
+                            dst[channel] = (value / 255) as u8;
+                        }
+                    }
+                }
+                PixelFormat::L8 => {
+                    for (src, dst) in src.iter().zip(dst.as_chunks_mut::<3>().0.iter_mut()) {
+                        dst.fill(*src);
+                    }
+                }
+                PixelFormat::La8 => {
+                    for (src, dst) in src
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .zip(dst.as_chunks_mut::<3>().0.iter_mut())
+                    {
+                        let luminance = u16::from(src[0]);
+                        let alpha = u16::from(src[1]);
+                        let value = (luminance * alpha + 255 * (255 - alpha)) / 255;
+                        dst.fill(value as u8);
+                    }
+                }
             }
         }
         Ok(out)
@@ -441,6 +466,12 @@ mod tests {
         let image = Image::new(2, 2, PixelFormat::Rgb8, Limits::default()).unwrap();
         let limits = Limits { max_dimension: 1, max_pixels: 1 };
         assert_eq!(image.try_to_rgba8(limits), Err(Error::DimensionExceeded { dimension: 2, limit: 1 }));
+    }
+
+    #[test]
+    fn converts_la8_to_rgb_on_white() {
+        let image = Image::from_data(1, 1, PixelFormat::La8, vec![100, 128], Limits::default()).unwrap();
+        assert_eq!(image.try_to_rgb8_on_white(Limits::default()).unwrap().as_bytes(), &[177, 177, 177]);
     }
 
     #[test]
