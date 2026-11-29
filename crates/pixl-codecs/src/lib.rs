@@ -43,7 +43,7 @@ impl Format {
             "gif" => Some(Self::Gif),
             "qoi" => Some(Self::Qoi),
             "tga" => Some(Self::Tga),
-            "pnm" | "ppm" | "pgm" | "pbm" => Some(Self::Pnm),
+            "pnm" | "ppm" => Some(Self::Pnm),
             "ico" => Some(Self::Ico),
             _ => None,
         }
@@ -131,17 +131,20 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
 /// decodes bytes into a contiguous rgba8 image, enforcing `limits`.
 pub fn decode(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
     let format = detect(bytes).ok_or(Error::UnknownFormat)?;
+    decode_with_format(bytes, format, limits)
+}
+
+/// decodes bytes using an explicitly supplied format, including formats without magic bytes.
+pub fn decode_with_format(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, Error> {
     match format {
         Format::Qoi => decode_qoi(bytes, limits),
-        _ => decode_image(bytes, limits),
+        _ => decode_image(bytes, format, limits),
     }
 }
 
-fn decode_image(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
-    let reader = ImageReader::new(Cursor::new(bytes));
-    let mut reader = reader
-        .with_guessed_format()
-        .map_err(|e| Error::Decode(e.to_string()))?;
+fn decode_image(bytes: &[u8], format: Format, limits: Limits) -> Result<Image, Error> {
+    let image_format = format.image_format().ok_or(Error::UnsupportedFormat)?;
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format);
     let mut decoder_limits = image::Limits::default();
     decoder_limits.max_image_width = Some(limits.max_dimension);
     decoder_limits.max_image_height = Some(limits.max_dimension);
@@ -322,7 +325,7 @@ mod tests {
     fn tga_round_trip() {
         let img = test_image();
         let bytes = encode(&img, Format::Tga).unwrap();
-        let decoded = decode(&bytes, Limits::default()).unwrap();
+        let decoded = decode_with_format(&bytes, Format::Tga, Limits::default()).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (4, 3));
     }
 
