@@ -26,7 +26,7 @@ and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0
 ### notes
 
 - ico is decode-only; pixl does not encode ico files.
-- image decoder limits are backend-enforced and are not a complete sandbox for every codec. malformed-input fuzzing and the full release check suite remain required before a stable release.
+- workspace formatting, strict clippy, all tests, and all-features build pass. decoder limits are backend-enforced, not a complete sandbox. malformed-input fuzzing and release validation remain before a stable release.
 
 ## [0.1.0] - 2026-11-28
 
