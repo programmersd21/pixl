@@ -77,8 +77,10 @@ fn format_for_path(path: &str, bytes: &[u8]) -> Option<Format> {
 
 fn read_image(path: &str, limits: Limits) -> Result<(Image, Vec<u8>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let format = format_for_path(path, &bytes).ok_or_else(|| format!("{path}: cannot detect image format"))?;
-    let image = decode_with_format(&bytes, format, limits).map_err(|e| format!("{path}: {e}"))?;
+    let format = format_for_path(path, &bytes)
+        .ok_or_else(|| format!("{path}: cannot detect image format"))?;
+    let image = decode_with_format(&bytes, format, limits)
+        .map_err(|e| format!("{path}: {e}"))?;
     Ok((image, bytes))
 }
 
