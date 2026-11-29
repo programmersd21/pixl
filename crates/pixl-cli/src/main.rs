@@ -1,7 +1,10 @@
 //! pixl command-line interface.
 
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use pixl_codecs::{Format, decode, detect, encode};
 use pixl_core::{Image, Limits};
@@ -144,7 +147,44 @@ fn process(args: &[String]) -> Result<(), String> {
     )
     .ok_or_else(|| format!("unknown output format for {output}"))?;
     let bytes = encode(&image, format).map_err(|e| e.to_string())?;
-    std::fs::write(output, bytes).map_err(|e| format!("{output}: {e}"))
+    atomic_write(Path::new(output), &bytes).map_err(|e| format!("{output}: {e}"))
+}
+
+fn atomic_write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let parent = output.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let name = output.file_name().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "output path has no file name"))?;
+    let mut temp_path = None;
+    let mut file = None;
+    for _ in 0..32 {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(".{}.pixl-{}-{id}.tmp", name.to_string_lossy(), std::process::id()));
+        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+            Ok(created) => {
+                temp_path = Some(candidate);
+                file = Some(created);
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    let temp_path = temp_path.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::AlreadyExists, "could not reserve a temporary output file"))?;
+    let mut file = file.expect("temporary path and file are created together");
+    let result = (|| {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        #[cfg(windows)]
+        if output.exists() {
+            std::fs::remove_file(output)?;
+        }
+        std::fs::rename(&temp_path, output)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+    }
+    result
 }
 
 fn apply_operation(
