@@ -249,7 +249,7 @@ fn apply_operation(
         "-composite" => {
             let (path, x, y) = parse_composite(value)?;
             let (overlay, _) = read_image(&path, limits)?;
-            ops::composite(&image, &overlay, x, y).map_err(|e| e.to_string())
+            ops::composite(&image, &overlay, x, y, limits).map_err(|e| e.to_string())
         }
         "-append" => {
             let (path, axis) = parse_append(value)?;
