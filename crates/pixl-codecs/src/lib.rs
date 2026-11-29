@@ -182,13 +182,18 @@ fn decode_qoi(bytes: &[u8], limits: Limits) -> Result<Image, Error> {
 
 /// encodes an image in the requested format.
 pub fn encode(image: &Image, format: Format) -> Result<Vec<u8>, Error> {
-    let rgba = image.to_rgba8();
+    encode_with_limits(image, format, Limits::default())
+}
+
+/// encodes an image while enforcing conversion limits.
+pub fn encode_with_limits(image: &Image, format: Format, limits: Limits) -> Result<Vec<u8>, Error> {
+    let rgba = image.try_to_rgba8(limits).map_err(Error::Limit)?;
     match format {
         Format::Qoi => qoi::encode_to_vec(rgba.as_bytes(), rgba.width(), rgba.height())
             .map_err(|e| Error::Encode(e.to_string())),
         Format::Ico => Err(Error::UnsupportedFormat),
         Format::Pnm | Format::Jpeg => {
-            let rgb = image.to_rgb8_on_white();
+            let rgb = image.try_to_rgb8_on_white(limits).map_err(Error::Limit)?;
             let buffer =
                 image::RgbImage::from_raw(rgb.width(), rgb.height(), rgb.as_bytes().to_vec())
                     .ok_or_else(|| Error::Encode("failed to build output buffer".into()))?;
