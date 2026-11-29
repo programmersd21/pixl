@@ -182,8 +182,8 @@ colours are eight hex digits: `rrggbbaa`.
 | bmp | yes | yes | rgba8 round trip tested |
 | gif | yes | yes | first frame only, static output |
 | qoi | yes | yes | through `qoi` |
-| tga | yes | yes | truevision targa |
-| pnm | yes | yes | portable anymap; ppm, pgm and pbm aliases |
+| tga | yes | yes | selected by file extension; no magic signature |
+| pnm | yes | yes | portable anymap; pnm and ppm extensions |
 | ico | yes | no | decode-only |
 
 ## how it works
