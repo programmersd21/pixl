@@ -71,7 +71,7 @@ fn format_for_path(path: &str, bytes: &[u8]) -> Option<Format> {
     if extension == Some(Format::Tga) {
         extension
     } else {
-        detect(bytes).or(extension)
+        detect(bytes)
     }
 }
 
