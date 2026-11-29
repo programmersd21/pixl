@@ -5,6 +5,28 @@ all notable changes to this project are documented in this file.
 the format is based on [keep a changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - unreleased
+
+### added
+
+- tga and pnm decoding and encoding, including ppm, pgm and pbm extension aliases.
+- ico decoding through the image codec backend.
+- decoder dimension and allocation limits configured before generic image decoding.
+- workspace package version set to 0.2.0.
+
+### changed
+
+- gaussian blur validates the source against caller limits before allocating scratch memory.
+- gaussian blur sigma is constrained to a practical finite range of 0.01 through 100.
+- append dimensions use checked addition and return an error on overflow.
+- composite offsets use checked signed addition instead of overflowing.
+- compare exits with an error when image dimensions differ.
+
+### notes
+
+- ico is decode-only; pixl does not encode ico files.
+- image decoder limits are backend-enforced and are not a complete sandbox for every codec. malformed-input fuzzing and the full release check suite remain required before a stable release.
+
 ## [0.1.0] - 2026-11-28
 
 ### added
