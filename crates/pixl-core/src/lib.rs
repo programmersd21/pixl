@@ -128,7 +128,8 @@ impl Image {
     ) -> Result<Self, Error> {
         let len = checked_len(width, height, format, limits)?;
         let mut data = Vec::new();
-        data.try_reserve_exact(len).map_err(|_| Error::AllocationFailed)?;
+        data.try_reserve_exact(len)
+            .map_err(|_| Error::AllocationFailed)?;
         data.resize(len, 0);
         Ok(Self {
             width,
@@ -159,6 +160,15 @@ impl Image {
             format,
             data,
         })
+    }
+
+    /// clones an image while enforcing limits and reporting allocation failure.
+    pub fn try_clone(&self, limits: Limits) -> Result<Self, Error> {
+        let mut data = Vec::new();
+        data.try_reserve_exact(self.data.len())
+            .map_err(|_| Error::AllocationFailed)?;
+        data.extend_from_slice(&self.data);
+        Image::from_data(self.width, self.height, self.format, data, limits)
     }
 
     /// image width in pixels.
