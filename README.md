@@ -185,6 +185,9 @@ colours are eight hex digits: `rrggbbaa`.
 | tga | yes | yes | truevision targa |
 | pnm | yes | yes | portable anymap; ppm, pgm and pbm aliases |
 | ico | yes | no | decode-only |
+| tga | yes | yes | truevision targa |
+| pnm | yes | yes | portable anymap; ppm, pgm and pbm aliases |
+| ico | yes | no | decode-only |
 
 ## how it works
 
