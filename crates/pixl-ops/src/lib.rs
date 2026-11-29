@@ -348,9 +348,11 @@ fn gaussian_weights(sigma: f64) -> Vec<f64> {
 /// applies a separable Gaussian blur with the given sigma.
 pub fn gaussian_blur(image: &Image, sigma: f64, limits: Limits) -> Result<Image, Error> {
     require_rgba(image)?;
-    if !sigma.is_finite() || sigma <= 0.0 || sigma > 1_000.0 {
+    validate_dimensions(image.width(), image.height(), PixelFormat::Rgba8, limits)
+        .map_err(Error::Limit)?;
+    if !sigma.is_finite() || !(0.01..=100.0).contains(&sigma) {
         return Err(Error::InvalidArgument(
-            "sigma must be positive, finite and at most 1000".into(),
+            "sigma must be finite and between 0.01 and 100".into(),
         ));
     }
     let weights = gaussian_weights(sigma);
@@ -438,8 +440,12 @@ pub fn composite(base: &Image, overlay: &Image, x: i64, y: i64) -> Result<Image,
     let oh = overlay.height() as i64;
     for oy in 0..oh {
         for ox in 0..ow {
-            let dx = x + ox;
-            let dy = y + oy;
+            let Some(dx) = x.checked_add(ox) else {
+                continue;
+            };
+            let Some(dy) = y.checked_add(oy) else {
+                continue;
+            };
             if dx < 0 || dy < 0 || dx >= bw || dy >= bh {
                 continue;
             }
@@ -484,12 +490,16 @@ pub fn append(base: &Image, other: &Image, axis: Axis, limits: Limits) -> Result
     require_rgba(other)?;
     let (width, height) = match axis {
         Axis::Horizontal => (
-            base.width() + other.width(),
+            base.width().checked_add(other.width()).ok_or_else(|| {
+                Error::InvalidArgument("appended width overflows".into())
+            })?,
             base.height().max(other.height()),
         ),
         Axis::Vertical => (
             base.width().max(other.width()),
-            base.height() + other.height(),
+            base.height().checked_add(other.height()).ok_or_else(|| {
+                Error::InvalidArgument("appended height overflows".into())
+            })?,
         ),
     };
     let mut out = empty_like(width, height, limits)?;
